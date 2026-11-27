@@ -43,11 +43,20 @@ const raw=await api('report-stats',{match_id:id});const cat=normalizeCategory(ra
 const playersA=teamPlayers(m,'A'),playersB=teamPlayers(m,'B');lineRender(document.getElementById('lineA'),playersA.map(p=>({number:p.shirt_number,name:p.player_name||[p.first_name,p.last_name].filter(Boolean).join(''),games:lookupGames(cat.a,p),goals:lookupGoals(cat.a,p),assists:lookupAssists(cat.a,p),points:lookupPoints(cat.a,p)})));lineRender(document.getElementById('lineB'),playersB.map(p=>({number:p.shirt_number,name:p.player_name||[p.first_name,p.last_name].filter(Boolean).join(''),games:lookupGames(cat.b,p),goals:lookupGoals(cat.b,p),assists:lookupAssists(cat.b,p),points:lookupPoints(cat.b,p)})));
 document.getElementById('error').textContent='';}catch(e){document.getElementById('error').textContent=e.message||String(e)}}
 function normalizeCategory(raw,m){
-function parse(d,tid){let c=d.category||{},list=d.player_statistics||c.player_statistics||d.statistics||[];const normalized=list.filter(p=>!p.team_id||String(p.team_id)===String(tid)).map(p=>{let goals=n(first(p,['goals','player_goals','total_goals'])),assists=n(first(p,['assists','player_assists','total_assists']));return{name:first(p,['player_name','name'])||[p.first_name,p.last_name].filter(Boolean).join(' '),number:first(p,['shirt_number','number']),games:first(p,['matches','games','played','match_count']),goals,assists,points:n(first(p,['points','total_points','player_points','pts']))||goals+assists}}).sort((a,b)=>b.points-a.points);let goalies=(d.goalkeeper_statistics||d.goalkeepers||d.statistics_goalkeepers||[]).map(p=>{let sv=n(first(p,['saves','torjunnat','shots_saved'])),ga=n(first(p,['goals_against','conceded','goals_allowed']));return{name:first(p,['player_name','name']),games:first(p,['matches','games','played']),saves:sv,conceded:ga,pct:sv+ga?Math.round(sv/(sv+ga)*1000)/10:null}});return{normalized,goalies}}
+function parse(d,tid){
+let c=d.category||{},list=d.player_statistics||c.player_statistics||d.statistics||[];
+const normalized=list.filter(p=>!p.team_id||String(p.team_id)===String(tid)).map(p=>{
+let goals=n(first(p,['goals','player_goals','total_goals'])),assists=n(first(p,['assists','player_assists','total_assists']));
+return {player_id:String(first(p,['player_id','id'])||''),name:first(p,['player_name','name'])||[p.first_name,p.last_name].filter(Boolean).join(' '),number:first(p,['shirt_number','number','player_number']),games:first(p,['matches','games','played','match_count','matches_played']),goals,assists,points:n(first(p,['points','total_points','player_points','pts']))||goals+assists};
+}).sort((a,b)=>b.points-a.points);
+let goalies=(d.goalkeeper_statistics||d.goalkeepers||d.statistics_goalkeepers||[]).map(p=>{let sv=n(first(p,['saves','torjunnat','shots_saved'])),ga=n(first(p,['goals_against','conceded','goals_allowed']));return{name:first(p,['player_name','name'])||[p.first_name,p.last_name].filter(Boolean).join(' '),games:first(p,['matches','games','played']),saves:sv,conceded:ga,pct:sv+ga?Math.round(sv/(sv+ga)*1000)/10:null}});
+return{normalized,goalies}}
 let a=parse(raw.a,String(m.team_A_id)),b=parse(raw.b,String(m.team_B_id));return{a:a.normalized,b:b.normalized,ga:a.goalies,gb:b.goalies}}
-function lookupGames(arr,p){let x=arr.find(q=>q.player_name===p.player_name||q.name===p.player_name);return x?.games??''}
-function lookupGoals(arr,p){let x=arr.find(q=>q.player_name===p.player_name||q.name===p.player_name);return x?.goals??0}
-function lookupAssists(arr,p){let x=arr.find(q=>q.player_name===p.player_name||q.name===p.player_name);return x?.assists??0}
-function lookupPoints(arr,p){let x=arr.find(q=>q.player_name===p.player_name||q.name===p.player_name);return x?.points??0}
+function normName(s){return String(s||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function lookupPlayer(arr,p){let pid=String(p.player_id||p.id||'');return arr.find(q=>pid&&q.player_id&&pid===q.player_id)||arr.find(q=>normName(q.name||q.player_name)===normName(p.player_name||p.name))}
+function lookupGames(arr,p){return lookupPlayer(arr,p)?.games??''}
+function lookupGoals(arr,p){return lookupPlayer(arr,p)?.goals??0}
+function lookupAssists(arr,p){return lookupPlayer(arr,p)?.assists??0}
+function lookupPoints(arr,p){return lookupPlayer(arr,p)?.points??0}
 if(document.getElementById('matchId').value)loadReport();
 </script></body></html>
