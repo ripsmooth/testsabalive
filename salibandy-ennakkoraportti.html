@@ -23,7 +23,7 @@ table{width:100%;border-collapse:collapse;font-size:11px}th,td{text-align:left;p
 <script>
 const q=new URLSearchParams(location.search);document.getElementById('matchId').value=q.get('match_id')||q.get('ottelu')||'';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function api(endpoint,params){const u=new URL('/api/salibandy-'+endpoint,location.origin);Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));const r=await fetch(u,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.error||r.status);return d}
+async function api(endpoint,params){const u=new URL('api/salibandy-'+endpoint,location.href);Object.entries(params).forEach(([k,v])=>u.searchParams.set(k,v));const r=await fetch(u,{cache:'no-store'});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||('API '+r.status));return d}
 function first(o,keys){for(const k of keys)if(o?.[k]!=null&&o[k]!=='')return o[k];return ''}
 function n(v){let x=Number(v);return Number.isFinite(x)?x:0}
 function recentRender(host,arr){host.innerHTML=arr.slice(0,10).map(m=>`<tr><td>${esc(m.date||'')}</td><td>${esc(m.opponent)}</td><td class="score">${m.goals_for}-${m.goals_against} <span class="${m.outcome}">${m.outcome==='V'?'V':m.outcome==='H'?'H':'T'}</span></td></tr>`).join('')||'<tr><td colspan="3" class="empty">Ei löytyneitä otteluita.</td></tr>'}
