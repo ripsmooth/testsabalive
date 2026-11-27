@@ -70,8 +70,8 @@
   window.fetch = async function(input, init={}) {
     const raw=typeof input==='string'?input:(input?.url||String(input));
     let u;try{u=new URL(raw,location.href)}catch{return nativeFetch(input,init)}
-    const match= u.pathname.match(/\/api\/(salibandy-[a-z-]+)/);if(!match)return nativeFetch(input,init);
-    const route=match[1], method=(init.method||input?.method||'GET').toUpperCase();
+    const match= u.pathname.match(/(?:^|\/)api\/(salibandy-[a-z-]+)/);if(!match)return nativeFetch(input,init);
+    let route=match[1]; route=route.replace(/^salibandy-/, 'salibandy-'); const method=(init.method||input?.method||'GET').toUpperCase();
     const q=u.searchParams, matchId=q.get('match_id')||q.get('ottelu')||'953141';
     try {
       if(route==='salibandy-default-match'){
@@ -82,7 +82,7 @@
         if(method==='POST'){let b={};try{b=JSON.parse(init.body||'{}')}catch{};const old=getStore('salibandy-gh-pages-graphics-state',DEFAULTS);const next={...old,...b,updatedAt:new Date().toISOString()};setStore('salibandy-gh-pages-graphics-state',next);return response(next);}
         return response({...DEFAULTS,...getStore('salibandy-gh-pages-graphics-state',{})});
       }
-      if(route==='salibandy-report-stats'){
+      if(route==='salibandy-report-stats'||route==='salibandy-stats'||route==='salibandy-player-stats'){
         const mdata=await call('getMatch',{match_id:matchId});
         const m=mdata.match;if(!m)throw Error('Ottelutietoja ei löytynyt.');
         const ids=[String(m.team_A_id||''),String(m.team_B_id||'')];
