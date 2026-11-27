@@ -48,6 +48,7 @@ body.gfx-hidden .gfx{opacity:0;pointer-events:none}
 /* Vaihtoehto 2: jäähyt ovat kelluvia ilmoituslaatikoita tulostaulun yläpuolella.
    Ne eivät lisää tulostaulun korkeutta eivätkä siirrä alla olevaa tapahtumalaatikkoa. */
 .scorebug{position:relative}
+.hide-penalties .penalty-floater{display:none!important}
 .penalty-floater{position:absolute;left:0;right:0;bottom:calc(100% + 4px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:7px;z-index:20;pointer-events:none}
 .penalty-popup{display:none;align-items:center;gap:6px;min-width:0;max-width:100%;width:max-content;overflow:hidden;background:rgba(16,24,32,.97);border:1px solid var(--accent);border-radius:3px;padding:4px 7px;box-shadow:0 2px 6px rgba(0,0,0,.28)}
 .penalty-popup.active{display:flex}
@@ -105,6 +106,7 @@ body.gfx-hidden .gfx{opacity:0;pointer-events:none}
 </div><div id="events" class="events" aria-live="polite"></div></div><div id="error" class="err hidden"></div><pre id="debugPanel" class="debug-panel hidden"></pre>
 <script>
 const q=new URLSearchParams(location.search);
+if(q.get('penalties')==='0')document.body.classList.add('hide-penalties');
 let matchId=q.get('match_id')||q.get('ottelu')||q.get('match')||'';
 let defaultMatchPromise=null;
 async function ensureMatchId(){if(matchId)return matchId;if(!defaultMatchPromise)defaultMatchPromise=fetch('/api/salibandy-default-match',{cache:'no-store'}).then(r=>r.json()).then(d=>{matchId=String(d.match_id||'953141');return matchId}).catch(()=>{matchId='953141';return matchId});return defaultMatchPromise;}
