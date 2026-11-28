@@ -283,13 +283,63 @@ function penaltyRemainingSeconds(p, m){
  if(elapsed>=duration)return null;
  return Math.max(0,Math.floor(duration-elapsed));
 }
+function goalTerminatedPenaltyIndexes(m, bookings){
+ // Infer only clearly identifiable, measured minor bench penalties terminated by goals.
+ // Rule 2026: a goal does not terminate a penalty if the scoring team is short-handed/equal-strength.
+ const now=currentMatchElapsedSeconds(m);if(now===null)return new Set();
+ const penalties=bookings.map((p,index)=>{
+  const team=String(p?.team_id??p?.teamId??p?.team_id_home??'');
+  const durationRaw=p?.duration_seconds??p?.penalty_duration_seconds;
+  let duration=Number(durationRaw);
+  if(!Number.isFinite(duration)||duration<=0){
+   const mins=p?.duration_min??p?.penalty_minutes??p?.minutes;
+   duration=Number(mins)*60;
+  }
+  if(!Number.isFinite(duration)||duration<=0){
+   const code=String(p?.code||p?.booking_code||p?.penalty_code||'');
+   const mm=code.match(/(\d+(?:\.\d+)?)\s*(?:min|m|minuut)/i)||code.match(/^(\d+(?:\.\d+)?)$/);
+   if(mm)duration=Number(mm[1])*60;
+  }
+  const raw=parsePenaltyTime(p?.time??p?.event_time??p?.match_time??p?.clock);
+  const start=raw===null?null:penaltyStartMatchSeconds(raw,p,m);
+  const code=String(p?.code||p?.booking_code||p?.penalty_code||'').toLowerCase();
+  const coincidental=!!(p?.coincidental||p?.is_coincidental||p?.matching_penalty||p?.matched_penalty||p?.is_matching_penalty||/coincidental|matching|kumout/.test(code));
+  // Only short, clearly timed, non-coincidental bench penalties can be inferred.
+  const eligible=!coincidental&&duration>0&&duration<=120&&start!==null;
+  return {p,index,team,duration,start,eligible,terminated:false};
+ });
+ const goals=(Array.isArray(m?.goals)?m.goals:[]).map(g=>{
+  const team=String(g?.team_id??g?.teamId??g?.scoring_team_id??'');
+  const raw=parsePenaltyTime(g?.time??g?.event_time??g?.match_time??g?.clock);
+  if(!team||raw===null)return null;
+  const text=String(g?.type??g?.code??g?.description??g?.description_text??'').toLowerCase();
+  if(g?.penalty_shot||g?.is_penalty_shot||g?.shootout||/penalty\s*shot|rangaistuslaukaus/.test(text))return null;
+  const period=Math.max(1,Number.parseInt(g?.period??g?.period_no??g?.period_number??m?.live_period??1,10)||1);
+  const at=penaltyStartMatchSeconds(raw,{period},m);return {g,team,at};
+ }).filter(x=>x&&x.at<=now).sort((a,b)=>a.at-b.at);
+ for(const goal of goals){
+  const defendingTeam=goal.team===String(m?.team_A_id??'')?String(m?.team_B_id??''):goal.team===String(m?.team_B_id??'')?String(m?.team_A_id??''):'';
+  if(!defendingTeam)continue;
+  const active=penalties.filter(x=>x.team===defendingTeam&&x.eligible&&!x.terminated&&goal.at>=x.start&&goal.at<x.start+x.duration);
+  const scorerTeamActive=penalties.filter(x=>x.team===goal.team&&x.eligible&&!x.terminated&&goal.at>=x.start&&goal.at<x.start+x.duration);
+  // Don't infer a termination unless the scoring side has no measured eligible penalty.
+  // This is a conservative proxy for the required manpower condition; unknown penalty types remain untouched.
+  if(!active.length||scorerTeamActive.length)continue;
+  active.sort((a,b)=>((a.start+a.duration-goal.at)-(b.start+b.duration-goal.at))||a.start-b.start);
+  active[0].terminated=true;
+ }
+ return new Set(penalties.filter(x=>x.terminated).map(x=>x.index));
+}
 function renderPenaltyTimers(m){
  penaltySourceMatch=m;
  const homeId=String(m?.team_A_id??'');
  const awayId=String(m?.team_B_id??'');
  const bookings=Array.isArray(m?.bookings)?m.bookings:[];
+ const terminated=goalTerminatedPenaltyIndexes(m,bookings);
  const home=[],away=[];
- for(const p of bookings){
+ for(let penaltyIndex=0;penaltyIndex<bookings.length;penaltyIndex++){
+  const p=bookings[penaltyIndex];
+  if(terminated.has(penaltyIndex))continue;
   const tid=String(p?.team_id??p?.teamId??p?.team_id_home??'');
   if(!tid)continue;
   const remaining=penaltyRemainingSeconds(p,m);
